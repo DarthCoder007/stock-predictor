@@ -29,18 +29,18 @@ def get_stock_data(ticker, start="2015-01-01", end=None):
     print("✅ Data downloaded successfully.")
     return data
 
-# ------------------------------------------------------
-# Optional Standalone Test (Safe from Circular Imports)
-# ------------------------------------------------------
-if __name__ == "__main__":
+
+def run_multiple_predictions(tickers):
+    """
+    Trains one model per ticker and prints its 5-day return probabilities.
+    Returns a dict of {ticker: class probabilities}.
+    """
+    # Imported here to avoid circular imports
     from features import add_indicators
     from label_data import add_target
     from train_model import train_bucket_classifier
 
-    # Read tickers from file
-    with open("top100_midas_stocks.txt", "r") as f:
-        tickers = [line.strip() for line in f if line.strip()]
-
+    results = {}
     for ticker in tickers:
         print(f"\n🔍 Testing {ticker}...")
 
@@ -51,15 +51,25 @@ if __name__ == "__main__":
                 continue
 
             df = add_indicators(df)
-            df = add_target(df)
-
-            model = train_bucket_classifier(df, show_report=False)
+            # Take the newest row before labelling: add_target drops the last
+            # 5 days because their forward return is not known yet.
             latest = df[["RSI", "MACD", "BB_Width"]].iloc[[-1]]
+
+            model = train_bucket_classifier(add_target(df), show_report=False)
             probs = model.predict_proba(latest)[0]
+            results[ticker] = probs
 
             print(f"📈 Probability Distribution for {ticker}:")
-            for i, p in enumerate(probs):
-                print(f"  Bin {i}: {p:.2%}")
+            for label, p in zip(model.classes_, probs):
+                print(f"  Bin {label}: {p:.2%}")
 
         except Exception as e:
             print(f"❌ Error with {ticker}: {e}")
+
+    return results
+
+
+if __name__ == "__main__":
+    # Read tickers from file
+    with open("top100_midas_stocks.txt", "r") as f:
+        run_multiple_predictions([line.strip() for line in f if line.strip()])
