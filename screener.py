@@ -53,7 +53,8 @@ for ticker in tickers:
         model = train_bucket_classifier(df_labeled, show_report=False)
 
         # Predict using the most recent data point
-        latest_features = df_labeled[model.feature_names_in_].iloc[[-1]]
+        # (df_labeled lacks the last 5 days: their forward return is not known yet)
+        latest_features = df_featured[model.feature_names_in_].iloc[[-1]]
         probabilities = model.predict_proba(latest_features)[0]
         
         # Store result
